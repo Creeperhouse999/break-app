@@ -9,7 +9,7 @@ What the evidence showed:
 - Live memory dump (12:10): the tick was running, but the app thought the owner was active 3 min earlier than they were, because some app switched "keep the display on" on for a moment. Short blips like that counted as "watching a video".
 - An AutoHotkey macro was running; its key presses count as input, so breaks kept coming all night on Nov 27–28.
 
-Fixes (v1.2.1, not released yet):
+Fixes (v1.2.1, released 2026-11-29 12:30):
 - Scheduler tick runs at Normal priority instead of Background (a busy UI could starve it), and the Home countdown too.
 - Watchdog: if the 1-second tick stops for 15 s, it is logged and restarted.
 - A break that doesn't end on time is ended (it would hold every timer); a card or lock from an old break can't end a newer one.
@@ -18,9 +18,9 @@ Fixes (v1.2.1, not released yet):
 - app.log now records pause/resume with the reason, countdown frozen/running with where the idle time came from, due breaks that can't start, lock/unlock, sleep/wake.
 - README: FAQ entry on the countdown and macros; fixed two broken paths in the bug-report section.
 
-Verified: 178 unit tests, Release build. NOT run: `run-ui-tests.ps1` (the owner asked not to launch anything on their PC right now). Old state tagged `keep/before-timer-fix-2026-11-29`.
+Verified: 178 unit tests, Release build, self-test 16/16 on the release exe (hidden desktop, with the owner's OK), settings coverage OK. Old state tagged `keep/before-timer-fix-2026-11-29`.
 
-**Next:** with the owner's OK, run the hidden self-test, release v1.2.1, and read app.log after the next "stop".
+**Next:** the owner updates (Settings › General › Check now, or the card within a day). After the next "stop", read app.log.
 
 ## 2026-11-21
 
