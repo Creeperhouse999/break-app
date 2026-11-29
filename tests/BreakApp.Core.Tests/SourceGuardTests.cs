@@ -23,4 +23,17 @@ public class SourceGuardTests
             .ToList();
         Assert.Empty(offenders);
     }
+
+    [Fact]
+    public void CountdownTimers_AreNotBackgroundPriority()
+    {
+        // A Background DispatcherTimer only runs when the UI thread is otherwise idle; a busy UI starved it and the
+        // countdown stopped (2026-11-29). The scheduler tick and the Home page countdown must use a higher priority.
+        var coordinator = File.ReadAllText(Path.Combine(AppSource(), "Services", "BreakCoordinator.cs"));
+        Assert.DoesNotContain("DispatcherTimer(DispatcherPriority.Background)", coordinator);
+        Assert.Contains("DispatcherTimer(DispatcherPriority.Normal)", coordinator);
+        Assert.Contains("CheckStall", coordinator); // watchdog restarts a stalled tick
+        var pages = File.ReadAllText(Path.Combine(AppSource(), "SettingsUI", "SettingsPages.cs"));
+        Assert.Contains("DispatcherTimer(System.Windows.Threading.DispatcherPriority.Normal)", pages);
+    }
 }

@@ -32,6 +32,7 @@ internal static class Screenshots
         settings.General.SetupDone = true;
         ThemeManager.Apply(settings.Appearance);
         var c = new BreakCoordinator(settings, Path.Combine(tmp, "s.json"), new SystemClock(), 1, Path.Combine(tmp, "h.jsonl"));
+        c.Trace = _ => { };
 
         // notification cards
         var warn = new NotificationWindow(new NotificationRequest("w", NotificationKind.Info, "Stretch in 30 s", "5 min break · fullscreen",

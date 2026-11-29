@@ -55,6 +55,9 @@ public sealed class BreakCoordinator : IDisposable
     internal Func<PauseSettings, DateTime, Core.Pausing.PauseSignals>? PauseOverride { get; set; }
     internal void TickNow() => Tick();
 
+    /// <summary>Where state changes are written (app.log). Test runs replace it so they never touch the real log.</summary>
+    internal Action<string> Trace { get; set; } = App.Log;
+
     /// <summary>When set, breaks are held (e.g. while the setup guide is open). Shown as the pause reason.</summary>
     public string? HoldReason { get; set; }
 
@@ -71,11 +74,52 @@ public sealed class BreakCoordinator : IDisposable
         Sound = new SoundService { Settings = () => Settings.Sound };
         Notifications = new NotificationManager(() => Settings.Appearance);
         Presenter = new BreakPresenter(this);
-        _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+        // Normal priority: a Background timer only runs when the UI thread has nothing else to do, so a busy UI
+        // (animations, a flood of window messages) could starve it and the countdown would just stop.
+        _timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += (_, _) => SafeTick();
     }
 
-    public void Start() => _timer.Start();
+    public void Start()
+    {
+        _lastTickMs = Environment.TickCount64;
+        _timer.Start();
+        // Watchdog on a thread-pool thread: if the 1-second tick stops arriving, log it and restart the timer.
+        _watchdog ??= new System.Threading.Timer(_ => CheckStall(), null, WatchdogPeriod, WatchdogPeriod);
+    }
+
+    private static readonly TimeSpan WatchdogPeriod = TimeSpan.FromSeconds(5);
+    private const long StallMs = 15_000;
+    private System.Threading.Timer? _watchdog;
+    private long _lastTickMs;
+    private int _recovering;
+
+    private void CheckStall()
+    {
+        if (Environment.TickCount64 - Interlocked.Read(ref _lastTickMs) < StallMs) return;
+        if (Interlocked.Exchange(ref _recovering, 1) == 1) return;
+        try
+        {
+            System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+            {
+                try
+                {
+                    var stalled = Environment.TickCount64 - Interlocked.Read(ref _lastTickMs);
+                    if (stalled < StallMs) return;
+                    Trace($"timer: no tick for {stalled / 1000} s (PC asleep or UI busy), restarting it");
+                    _timer.Stop();
+                    _timer.Start();
+                    SafeTick();
+                }
+                finally { Interlocked.Exchange(ref _recovering, 0); }
+            }, DispatcherPriority.Send);
+        }
+        catch (Exception e)
+        {
+            Interlocked.Exchange(ref _recovering, 0);
+            App.Log("timer watchdog failed: " + e.Message);
+        }
+    }
 
     private void SafeTick()
     {
@@ -83,8 +127,43 @@ public sealed class BreakCoordinator : IDisposable
         catch (Exception e) { App.Log("tick failed: " + e); }
     }
 
+    // Last logged state, so the log only gets a line when something changes.
+    private string? _loggedPause;
+    private bool _loggedFrozen;
+    private DateTime? _waitingSince;
+    private bool _loggedWaiting;
+
+    /// <summary>Writes a line to app.log when breaks pause/resume, the countdown freezes/unfreezes, or a due break can't start.</summary>
+    private void LogTransitions(DateTime now)
+    {
+        var pause = Pause.IsPaused ? Pause.Reason ?? "paused" : null;
+        if (pause != _loggedPause)
+        {
+            Trace(pause is null ? "breaks resumed" : "breaks paused: " + pause);
+            _loggedPause = pause;
+        }
+        var frozen = Scheduler.TimersFrozen;
+        if (frozen != _loggedFrozen)
+        {
+            Trace((frozen ? "countdown frozen (no input): " : "countdown running again: ") + Signals.ActivityBrief());
+            _loggedFrozen = frozen;
+        }
+        if (_queue.Count == 0) { _waitingSince = null; _loggedWaiting = false; }
+        else
+        {
+            _waitingSince ??= now;
+            if (!_loggedWaiting && now - _waitingSince.Value > TimeSpan.FromSeconds(30))
+            {
+                _loggedWaiting = true;
+                var why = Presenter.IsRunning ? $"another break is showing ({Presenter.Current?.Name})" : Pause.IsPaused ? Pause.Reason : "unknown";
+                Trace($"break '{_queue.Peek().Rule.Name}' is due but waiting: {why}");
+            }
+        }
+    }
+
     private void Tick()
     {
+        Interlocked.Exchange(ref _lastTickMs, Environment.TickCount64);
         var now = Clock.Now;
         var activity = ActivityOverride?.Invoke(Settings.Idle) ?? Signals.Activity(Settings.Idle);
         if (SignalHub.ForegroundProcessName() is { } fg && fg != OwnProcess) LastForegroundApp = fg;
@@ -98,6 +177,13 @@ public sealed class BreakCoordinator : IDisposable
 
         if (_running is not null && Presenter.IsRunning && PauseEvaluator.ShouldEndRunningBreak(_running.Rule, _pausedAtStart, Pause))
             Presenter.End(BreakOutcome.InterruptedByMeeting);
+
+        // Safety net: a break (or preview) still "showing" well past its end would hold every timer forever.
+        if (Presenter.IsRunning && Presenter.Remaining < -OverrunLimit)
+        {
+            Trace($"break '{Presenter.Current?.Name}' did not end on time, ending it now");
+            Presenter.End(BreakOutcome.Taken);
+        }
 
         if (Guard.DuePending() is { } pending) ApplySettings(pending);
 
@@ -116,8 +202,11 @@ public sealed class BreakCoordinator : IDisposable
         var showing = _queue.Select(q => q.Rule.Id).ToList();
         if (_running is not null) showing.Add(_running.Rule.Id);
         Scheduler.ReleaseOrphans(showing);
+        LogTransitions(now);
         StateChanged?.Invoke();
     }
+
+    private static readonly TimeSpan OverrunLimit = TimeSpan.FromSeconds(15);
 
     // ------------------------------------------------------------------ breaks
 
@@ -302,6 +391,7 @@ public sealed class BreakCoordinator : IDisposable
 
     public void Dispose()
     {
+        _watchdog?.Dispose();
         _timer.Stop();
         if (Presenter.IsRunning) Presenter.End(BreakOutcome.Skipped);
         Signals.Dispose();

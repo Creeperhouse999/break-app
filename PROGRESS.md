@@ -1,5 +1,27 @@
 # Progress log
 
+## 2026-11-29
+
+Owner report: "the timer stops randomly, it doesn't count down; once it didn't start at startup".
+
+What the evidence showed:
+- `history.jsonl`: twice the timers stopped for hours with nothing logged at all (Nov 27 21:41 → 00:14, ended by "take a break now"; Nov 28 ~10:02 → 12:44, ended by quitting). No crash, no tick error. The old log recorded too little to pin the exact cause.
+- Live memory dump (12:10): the tick was running, but the app thought the owner was active 3 min earlier than they were, because some app switched "keep the display on" on for a moment. Short blips like that counted as "watching a video".
+- An AutoHotkey macro was running; its key presses count as input, so breaks kept coming all night on Nov 27–28.
+
+Fixes (v1.2.1, not released yet):
+- Scheduler tick runs at Normal priority instead of Background (a busy UI could starve it), and the Home countdown too.
+- Watchdog: if the 1-second tick stops for 15 s, it is logged and restarted.
+- A break that doesn't end on time is ended (it would hold every timer); a card or lock from an old break can't end a newer one.
+- A notification card that is closing always closes after 1 s, even when its fade animation never finishes (screen off/locked); before, every later card waited behind it.
+- "Keep the display on" only counts as activity after 5 s straight (new `SustainedSignal`, unit-tested).
+- app.log now records pause/resume with the reason, countdown frozen/running with where the idle time came from, due breaks that can't start, lock/unlock, sleep/wake.
+- README: FAQ entry on the countdown and macros; fixed two broken paths in the bug-report section.
+
+Verified: 178 unit tests, Release build. NOT run: `run-ui-tests.ps1` (the owner asked not to launch anything on their PC right now). Old state tagged `keep/before-timer-fix-2026-11-29`.
+
+**Next:** with the owner's OK, run the hidden self-test, release v1.2.1, and read app.log after the next "stop".
+
 ## 2026-11-21
 
 - Default breaks are now **Short break** (20 min / 20 s, notification) and **Long break** (60 min / 5 min, fullscreen), with neutral messages. The old "Eye rest" / "Stretch" defaults are kept in tag `keep/default-names-2026-11-21`.

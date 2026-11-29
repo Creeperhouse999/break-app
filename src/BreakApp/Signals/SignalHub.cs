@@ -19,6 +19,9 @@ public sealed class SignalHub : IDisposable
 
     public ActivitySnapshot Activity(IdleSettings s) => _activity.Snapshot(s);
 
+    /// <summary>One line for the log: where the idle time comes from.</summary>
+    public string ActivityBrief() => _activity.Brief();
+
     public PauseSignals Pause(PauseSettings s, DateTime now)
     {
         var (meeting, source) = _meetings.Check(s);

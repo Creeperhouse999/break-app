@@ -62,7 +62,7 @@ public static class SettingsPages
             else { status.Text = "No breaks are on"; detail.Text = "Turn one on below, or add one in Breaks."; }
             pauseButton.Content = c.Signals.Manual.IsPaused(c.Clock.Now) ? "Resume breaks" : "Pause for 30 min";
         }
-        var live = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        var live = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(1) };
         live.Tick += (_, _) => Refresh();
         status.Loaded += (_, _) => live.Start();
         status.Unloaded += (_, _) => live.Stop();

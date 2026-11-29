@@ -94,6 +94,9 @@ Only if you turn on *Pause while the mic or camera is in use*. It's **off by def
 **Do games pause my breaks?**
 No, breaks still appear over games. If you want a specific game (or any app) to never be interrupted, add it under *Pausing & Meetings → Pause while these apps are in front* — click **+ Add app…** and pick it from the list of open apps.
 
+**The countdown stopped, or breaks keep coming while I'm away.**
+The countdown pauses after a few minutes without input (on purpose: time away counts as a break), and the tray then says *paused: no input*. It counts again as soon as you use the PC. Macro tools like AutoHotkey send key presses and clicks, which look like you're at the PC, so breaks keep coming while a macro runs. If something still looks wrong, `%AppData%\BreakApp\app.log` says when breaks were paused, when the countdown froze and why. Attach its last lines to a bug report.
+
 **Can I always get out of a locked break?**
 The lock is best effort and needs no admin rights. These always work, by Windows design: **Ctrl+Alt+Del** → Task Manager, admin windows that were already open, and UAC prompts. *Locked* breaks also end with your escape combo; *TOTAL LOCK* doesn't.
 
@@ -121,7 +124,7 @@ scripts\run-ui-tests.ps1          # end-to-end self-test on a hidden desktop (no
 | `--demo-notification` / `--demo-break-notification` | Show a sample card, then exit. |
 | `--demo-break window\|fullscreen\|locked\|total [seconds]` | Show a sample break. ⚠️ `locked`/`total` really lock input. |
 | `--check-settings` | Headless check that every setting has a control in the UI. |
-| `--self-test <report>` | 15 end-to-end scenarios (breaks, skip/postpone, pauses, settings, setup guide, commitment) with a scripted clock. Run it via `scripts\run-ui-tests.ps1`. |
+| `--self-test <report>` | 16 end-to-end scenarios (breaks, skip/postpone, pauses, settings, setup guide, commitment) with a scripted clock. Run it via `scripts\run-ui-tests.ps1`. |
 | `--render-screenshots <dir>` | Render the README screenshots off-screen (default settings, nothing shown). |
 
 Tray → **Diagnostics…** (Advanced mode) shows live idle time, gamepad / video / meeting / Do Not Disturb detection and every rule's timer.
@@ -129,19 +132,19 @@ Tray → **Diagnostics…** (Advanced mode) shows live idle time, gamepad / vide
 ### Project layout
 
 ```
-src/BreakApp.Core   all decisions: settings, scheduler, pausing, commitment, history (no UI, 147 unit tests)
-src/BreakApp        WPF shell: tray, notifications, break windows, input lock, OS signals, settings, setup guide, SelfTest.cs (15 end-to-end scenarios)
+src/BreakApp.Core   all decisions: settings, scheduler, pausing, commitment, history (no UI, 178 unit tests)
+src/BreakApp        WPF shell: tray, notifications, break windows, input lock, OS signals, settings, setup guide, SelfTest.cs (16 end-to-end scenarios)
 tests/              xUnit tests for Core
 docs/               design spec, implementation plan, screenshots
 ```
 
 ## Report a bug or ask for a feature
 
-Found a problem or have an idea? [Open an issue](../../issues/new/choose) and pick **🐞 Bug report** or **✨ Feature request**. For a bug, the last lines of `%AppData%BreakApppp.log` and a screenshot help a lot (remove anything private). Questions are welcome in [Discussions](../../discussions).
+Found a problem or have an idea? [Open an issue](../../issues/new/choose) and pick **🐞 Bug report** or **✨ Feature request**. For a bug, the last lines of `%AppData%\BreakApp\app.log` and a screenshot help a lot (remove anything private). Questions are welcome in [Discussions](../../discussions).
 
 Issues are labelled by area (`area: breaks`, `area: lock`, `area: pausing`, `area: idle`, `area: settings`, `area: tray`, `area: ui/ux`) and `needs triage` until someone has looked at them.
 
-Contributors: please read the [UX guidelines](docs/UX-GUIDELINES.md) before changing the UI, and run `scriptsun-ui-tests.ps1` before sending a change.
+Contributors: please read the [UX guidelines](docs/UX-GUIDELINES.md) before changing the UI, and run `scripts\run-ui-tests.ps1` before sending a change.
 
 ## License
 

@@ -58,6 +58,7 @@ internal static class UxTour
         s.General.StartWithWindows = false;
         Theme.ThemeManager.Apply(s.Appearance);
         var c = new BreakCoordinator(s, Path.Combine(tmp, "s.json"), clock, 1, Path.Combine(tmp, "h.jsonl"));
+        c.Trace = _ => { };
         c.ActivityOverride = _ => new ActivitySnapshot(TimeSpan.Zero);
         c.PauseOverride = (_, _) => new PauseSignals(false, null, false, false, null, false);
         for (var i = 0; i < 300; i++) { clock.Now = clock.Now.AddSeconds(1); c.TickNow(); } // some time on the clock

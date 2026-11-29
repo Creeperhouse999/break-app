@@ -18,6 +18,8 @@ public sealed class BreakPresenter(BreakCoordinator c)
     private DateTime _end;
     private TimeSpan _total;
     private int _ticks;
+    // Bumped for every break shown. Callbacks from an older card or lock check it, so they can never end a later break.
+    private int _generation;
 
     public bool IsRunning => _done is not null;
     public BreakRule? Current { get; private set; }
@@ -40,6 +42,8 @@ public sealed class BreakPresenter(BreakCoordinator c)
     private void PresentCore(BreakRule rule, IReadOnlyList<BreakRule> merged, string message, Action<BreakOutcome> done, AppSettings s, bool preview)
     {
         if (IsRunning) Finish(BreakOutcome.Skipped);
+        var gen = ++_generation;
+        void FinishThis(BreakOutcome o) { if (gen == _generation) Finish(o); }
         Current = rule;
         _done = done;
         _total = rule.Duration;
@@ -68,9 +72,9 @@ public sealed class BreakPresenter(BreakCoordinator c)
                 {
                     switch (id)
                     {
-                        case "timeout": Finish(BreakOutcome.Taken); break;
-                        case "postpone": Finish(BreakOutcome.Postponed); break;
-                        case "skip" or "closed": Finish(BreakOutcome.Skipped); break;
+                        case "timeout": FinishThis(BreakOutcome.Taken); break;
+                        case "postpone": FinishThis(BreakOutcome.Postponed); break;
+                        case "skip" or "closed": FinishThis(BreakOutcome.Skipped); break;
                     }
                 }, s.Appearance);
         }
@@ -81,7 +85,7 @@ public sealed class BreakPresenter(BreakCoordinator c)
             {
                 var escape = rule.Lock == LockLevel.LockedWithKeybind ? s.Lock.EscapeHotkey : null;
                 var realMax = TimeSpan.FromTicks((long)(rule.Duration.Ticks / c.TimeScale)) + TimeSpan.FromSeconds(5);
-                _lock = InputLock.Engage(escape, () => Finish(BreakOutcome.EndedByKeybind), realMax);
+                _lock = InputLock.Engage(escape, () => FinishThis(BreakOutcome.EndedByKeybind), realMax);
             }
         }
 

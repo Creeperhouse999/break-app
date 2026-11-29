@@ -29,7 +29,7 @@ public partial class NotificationWindow : Window
     private Action<string>? _callback;
     private TimeSpan _left;
     private DateTime _lastFrame;
-    private bool _hover, _closing, _reported;
+    private bool _hover, _closing, _reported, _closed;
 
     public string Id => _request.Id;
     public NotificationRequest Request => _request;
@@ -237,10 +237,17 @@ public partial class NotificationWindow : Window
         fade.Completed += (_, _) => CloseNow();
         Slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(IsLeft ? -26 : 26, dur));
         Root.BeginAnimation(OpacityProperty, fade);
+        // Animations only advance while WPF renders (not while the screen is off or locked). Close anyway, or this card
+        // would stay "current" and every later card (warnings, breaks) would wait behind it.
+        var fallback = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(1) };
+        fallback.Tick += (_, _) => { fallback.Stop(); CloseNow(); };
+        fallback.Start();
     }
 
     private void CloseNow()
     {
+        if (_closed) return;
+        _closed = true;
         Finished?.Invoke(this);
         Close();
     }

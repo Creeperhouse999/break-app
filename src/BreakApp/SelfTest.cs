@@ -52,6 +52,7 @@ internal static class SelfTest
         start.General.StartWithWindows = false;
         Theme.ThemeManager.Apply(start.Appearance);
         var c = new BreakCoordinator(start, settingsPath, clock, 1, historyPath);
+        c.Trace = _ => { };
 
         var idle = TimeSpan.Zero;
         var signals = new PauseSignals(false, null, false, false, null, false);
